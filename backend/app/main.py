@@ -1,6 +1,7 @@
+import os
+
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from mangum import Mangum
 from sqlalchemy import text
 
 from app.auth import get_current_user
@@ -37,5 +38,9 @@ api.include_router(meetings.router)
 api.include_router(participants.router, dependencies=[Depends(get_current_user)])
 app.include_router(api)
 
-# AWS Lambda handler using Mangum ASGI adapter
-handler = Mangum(app, lifespan="off")
+# AWS Lambda handler (Mangum ASGI adapter). Built only inside Lambda: on Cloud Run and in local
+# Docker the app is a plain HTTP server (uvicorn), with no Lambda adapter in the request path.
+if os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+    from mangum import Mangum
+
+    handler = Mangum(app, lifespan="off")

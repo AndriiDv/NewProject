@@ -1,7 +1,8 @@
 from typing import Annotated
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+from sqlalchemy.engine import URL
 
 
 class Settings(BaseSettings):
@@ -21,6 +22,26 @@ class Settings(BaseSettings):
         "http://localhost:5173",
         "http://localhost:3000",
     ]
+
+    # Cloud Run: the URL is built from parts, so the password can come from Secret Manager as its
+    # own variable (DB_PASSWORD) and the connection goes through the Cloud SQL unix socket
+    # (DB_SOCKET_DIR=/cloudsql/<project>:<region>:<instance>). Unset elsewhere.
+    db_user: str = ""
+    db_password: str = ""
+    db_name: str = ""
+    db_socket_dir: str = ""
+
+    @model_validator(mode="after")
+    def build_database_url(self) -> Settings:
+        if self.db_socket_dir and self.db_password:
+            self.database_url = URL.create(
+                "postgresql+asyncpg",
+                username=self.db_user,
+                password=self.db_password,
+                database=self.db_name,
+                query={"host": self.db_socket_dir},
+            ).render_as_string(hide_password=False)
+        return self
 
     @field_validator("cors_origins", mode="before")
     @classmethod

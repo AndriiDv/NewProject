@@ -11,3 +11,10 @@ dist/
 *.tfstate
 *.tfstate.*
 *.zip
+.env.*
+!.env.example
+gcp/*.tfvars
+crash.log
+# Lab 9 hand-in files (kept locally, not in the repo)
+lab9_colab.ipynb
+SUBMISSION_LAB9.md

@@ -1,0 +1,30 @@
+# Backend image for Google Cloud Run (and for running it locally the same way).
+# Same app as ./Dockerfile, but without the AWS Lambda Web Adapter extension: Cloud Run sends
+# plain HTTP to the port in $PORT, so uvicorn serves it directly.
+#
+#   docker build -f Dockerfile.cloudrun -t spry-backend:cloudrun .
+#   docker run -e PORT=8080 -p 8080:8080 -e DATABASE_URL=... spry-backend:cloudrun
+FROM python:3.14-slim
+
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    PATH="/opt/venv/bin:$PATH" \
+    PYTHONUNBUFFERED=1 \
+    PORT=8080
+
+WORKDIR /app
+
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-install-project --no-dev
+
+COPY . .
+RUN sed -i 's/\r$//' /app/entrypoint.sh && chmod +x /app/entrypoint.sh \
+    && useradd --uid 10001 --no-create-home app
+USER app
+
+EXPOSE 8080
+ENTRYPOINT ["/app/entrypoint.sh"]
+CMD ["uvicorn"]
